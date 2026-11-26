@@ -14,6 +14,10 @@ from otsim.msgbus.pusher     import Pusher
 from otsim.msgbus.subscriber import Subscriber
 
 
+# Exit code that tells the CPU module not to restart this module.
+EXIT_NO_RESTART = 101
+
+
 class IO(HelicsFederate):
   def get_tag(key: str, tag: str) -> str:
     if tag: return tag
@@ -308,7 +312,17 @@ def main():
   devices: typing.List[IO] = []
 
   for io in root.findall('io'):
-    device = IO(pub, pull, io)
+    try:
+      device = IO(pub, pull, io)
+    except Exception as e:
+      # A federation that has entered initialization does not take new
+      # federates, so restarting the module cannot succeed.
+      if 'already in initialization mode' in str(e):
+        print(f'[{io.get("name", default="ot-sim-io")}] [ERROR] HELICS federation is already running, not restarting: {e}', flush=True)
+        sys.exit(EXIT_NO_RESTART)
+
+      raise
+
     device.start()
 
     devices.append(device)
